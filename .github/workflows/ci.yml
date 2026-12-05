@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches-ignore:
+      - 'renovate/**'
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # plugins are fetched from their own repositories: catch upstream breakage weekly
+    - cron: '17 4 * * 1'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Check manifest against the JSON schema
+        run: uvx check-jsonschema --schemafile https://json.schemastore.org/claude-code-marketplace.json .claude-plugin/marketplace.json
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate marketplace
+        run: claude plugin validate .
+      - name: Install every plugin in a scratch home and check it exposes components
+        run: |
+          manifest="$PWD/.claude-plugin/marketplace.json"
+          marketplace="$(jq -r .name "$manifest")"
+          export HOME="$(mktemp -d)"
+          claude plugin marketplace add ./
+          for plugin in $(jq -r '.plugins[].name' "$manifest"); do
+            claude plugin install "$plugin@$marketplace"
+            details="$(cd "$HOME" && claude plugin details "$plugin@$marketplace")"
+            echo "$details"
+            if echo "$details" | grep -qE 'Skills \(0\)' \
+              || [ -z "$(find "$HOME/.claude/plugins/cache/$marketplace/$plugin" -name SKILL.md -print -quit)" ]; then
+              echo "::error::$plugin installed but exposes no skills"
+              exit 1
+            fi
+          done

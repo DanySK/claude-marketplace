@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "danysk",
+  "description": "Agent skills and plugins by DanySK",
+  "owner": {
+    "name": "Danilo Pianini"
+  },
+  "plugins": [
+    {
+      "name": "action-cam-timelapse-to-story",
+      "description": "Reframe action-cam timelapses into vertical Instagram stories that follow the subject, fast-forward empty stretches, and speed up to a target length.",
+      "category": "media",
+      "tags": ["video", "ffmpeg", "instagram", "timelapse"],
+      "source": {
+        "source": "github",
+        "repo": "DanySK/skill-action-cam-timelapse-to-story"
+      },
+      "skills": ["./"]
+    }
+  ]
+}
